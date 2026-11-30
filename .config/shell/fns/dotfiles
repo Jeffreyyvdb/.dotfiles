@@ -44,6 +44,38 @@ _dotfiles_stow() {
         ;;
     esac
   )
+  _dotfiles_claude_settings
+}
+
+# Merge .claude/settings.shared.json into ~/.claude/settings.json. That file
+# cannot be a stow link: Claude Code rewrites it (/config, plugin enable and
+# disable, permissions) and it holds machine paths. So only the keys every
+# machine shares are tracked, and they win over the machine's own values (jq's
+# `*`: objects merge recursively, anything else is replaced). The file is left
+# alone when it is not valid JSON or neither jq nor python3 is installed.
+_dotfiles_claude_settings() {
+  local shared="$DOTFILES_DIR/.claude/settings.shared.json"
+  local target="$HOME/.claude/settings.json"
+  local current="{}" merged
+  [ -f "$shared" ] || return 0
+  [ -f "$target" ] && current="$(cat "$target")"
+  if command -v jq >/dev/null 2>&1; then
+    merged="$(printf '%s' "$current" | jq -s '.[0] * .[1]' - "$shared")" || return 1
+  elif command -v python3 >/dev/null 2>&1; then
+    merged="$(printf '%s' "$current" | python3 -c '
+import json, sys
+def merge(a, b):
+    for k, v in b.items():
+        a[k] = merge(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
+    return a
+print(json.dumps(merge(json.load(sys.stdin), json.load(open(sys.argv[1]))), indent=2, ensure_ascii=False))
+' "$shared")" || return 1
+  else
+    _dotfiles_say 33 "⚠ dotfiles: jq or python3 needed to merge $shared"
+    return 1
+  fi
+  [ "$merged" = "$current" ] && return 0
+  printf '%s\n' "$merged" >"$target.dotfiles-tmp" && mv "$target.dotfiles-tmp" "$target"
 }
 
 # The directories, relative to $HOME, that must not be stow-folded. The agent

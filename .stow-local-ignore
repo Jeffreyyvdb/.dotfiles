@@ -6,6 +6,7 @@ README.md
 ^/CLAUDE\.md
 ^/AGENTS\.md
 ^/\.claude/settings\.local\.json
+^/\.claude/settings\.shared\.json
 LICENSE
 
 .config/btop/themes/current.theme
