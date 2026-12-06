@@ -39,10 +39,12 @@ __pycache__/
 
 # opencode runtime state and machine config. ~/.config/opencode is a stow-folded
 # symlink, so these land in the repo: service.json holds the server password,
-# local.json the private server.cors hostname (see .config/shell/envs).
+# local.json the private server.cors hostname (see .config/shell/envs), treg-token the
+# treg MCP bearer token that opencode.jsonc reads with {file:}.
 .config/opencode/cli.json
 .config/opencode/service.json
 .config/opencode/local.json
+.config/opencode/treg-token
 
 # Claude Code project-local permissions, written when a session runs inside this repo
 .claude/settings.local.json

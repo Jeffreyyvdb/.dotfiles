@@ -9,6 +9,16 @@
         // "CONTEXT7_API_KEY": ""<
       },
       "enabled": true
+    },
+    // The bearer token stays out of this public repo, in an untracked file on each
+    // machine. Without that file opencode still starts; treg just fails to authenticate.
+    "treg": {
+      "type": "remote",
+      "url": "https://treg.to/mcp/",
+      "enabled": true,
+      "headers": {
+        "Authorization": "Bearer {file:~/.config/opencode/treg-token}"
+      }
     }
   }
 }
