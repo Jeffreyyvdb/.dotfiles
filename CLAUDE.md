@@ -180,7 +180,7 @@ original before stowing. Never use `stow --adopt` for these: that would copy the
 possibly with employer details, into this public repo.
 
 pstack is vendored as Michael Denyer's multi-harness port, `github.com/michael-denyer/pstack-claude`
-(tag `v0.9.138`, commit `2044f18`), in `vendor/pstack-claude/`: the two marketplace manifests,
+(tag `v0.9.177`, commit `12c3120`), in `vendor/pstack-claude/`: the two marketplace manifests,
 `plugins/pstack/` and the license and notice files. It ports Lauren Tan's Cursor pstack with a native
 plugin per CLI, so one copy serves every agent here. `vendor/` is stow-ignored: each CLI installs the
 plugin from `~/.dotfiles/vendor/pstack-claude` rather than reading a link in `~`. It replaced the
