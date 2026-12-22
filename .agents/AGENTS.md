@@ -70,6 +70,16 @@ The wiki instructions the run follows live in the script. Its log, ending in a s
 
 Do not wait for the run or check its log. End your final reply with one line saying a wiki update was started in the background. If the script itself failed (for example `claude` or `gh` is missing), say that in that line instead. If it printed that earlier runs failed, add their log paths to that line so Jeffrey can replay them. Never claim the wiki was updated.
 
+## Testing, review and scope
+
+These rules override pstack's defaults and the review routing below.
+
+- Routine changes: run the tests for what you changed, once. Run the full suite once at the end. Don't benchmark, compare old and new, or re-run passing tests unless I ask.
+- Migrations, production changes and hard-to-reproduce bugs: check as much as you need to.
+- Use independent reviewers only for risky changes (migrations, auth, data loss, production, CI security) or when I ask for a review. For anything else, check it yourself and rely on CI.
+- Judge a reviewer's objection on its evidence. Fix it if it holds; otherwise say why not and carry on.
+- Do what I asked. List other problems you notice at the end and leave them alone.
+
 ## Codex through ChatGPT sharing in T3 Code
 
 In T3 Code sessions using Codex through ChatGPT sharing, do not use native Codex subagents (`spawn_agent` or its follow-up tools). Multiple sessions have failed with "Codex used a feature that ChatGPT sharing does not support" immediately after a native subagent attempt. Treat native delegation as unsupported on this connection until support is verified. If the connection type is unknown in a T3 Codex session, work without native subagents.

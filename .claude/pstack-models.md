@@ -14,13 +14,13 @@ why investigators: opus
 why synthesizer: opus
 reflect tooling: opus
 reflect judgment, divergent, synthesizer: opus
-arena runners: opus, fable, sonnet, haiku
-arena cross-judge pool: opus, fable, sonnet, haiku
+arena runners: opus, fable
+arena cross-judge pool: opus, fable
 swarm workers: opus
-architect runners: opus, fable, sonnet, haiku
-interrogate reviewers: opus, fable, sonnet, haiku
+architect runners: opus, fable
+interrogate reviewers: opus, fable
 thermos reviewers: opus
 no-comments reviewer: opus
 
-default effort: session
+default effort: medium
 session hook: on
