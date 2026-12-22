@@ -32,6 +32,8 @@ __pycache__/
 # rewritten on every sync, bucket dir named after account ids). ~/.claude/skills
 # is a stow symlink onto this repo, so it lands here — machine state, not config.
 .claude/skills/synced/
+# Leftovers of replaced synced skills, same runtime state.
+.claude/skills/.trash/
 
 # Claude Code also syncs account skills into ~/.agents/skills/synced/, and ~/.agents
 # is a stow-folded symlink onto this repo — same runtime cache, second location.

@@ -109,9 +109,9 @@ The two CLIs fold at different depths **on purpose**:
 
 - `~/.claude` is a real dir; `~/.claude/skills` is a stow symlink onto this repo's `.claude/skills`.
   The only runtime state Claude Code writes into `skills/` is `skills/synced/` — a cache of the
-  account's synced skills (~10MB, rewritten on every sync) — which is gitignored, so the repo can
-  still own the rest of that directory. If `.claude/skills/synced/` shows up as untracked, the ignore
-  rule has gone missing; do not commit it.
+  account's synced skills (~10MB, rewritten on every sync) — and `skills/.trash/`, the leftovers of
+  replaced ones. Both are gitignored, so the repo can still own the rest of that directory. If either
+  shows up as untracked, the ignore rule has gone missing; do not commit it.
 - `~/.codex` and `~/.codex/skills` are both **real dirs**, with only the leaves (`nvim`, `ralph`)
   symlinked in. Codex regenerates `skills/.system/` on startup, so a folded
   `skills` dir would drag those back into the repo. Each Codex skill symlink needs its own
@@ -180,7 +180,7 @@ original before stowing. Never use `stow --adopt` for these: that would copy the
 possibly with employer details, into this public repo.
 
 pstack is vendored as Michael Denyer's multi-harness port, `github.com/michael-denyer/pstack-claude`
-(tag `v0.9.177`, commit `12c3120`), in `vendor/pstack-claude/`: the two marketplace manifests,
+(tag `v1.0.0`, commit `e7a3384`), in `vendor/pstack-claude/`: the two marketplace manifests,
 `plugins/pstack/` and the license and notice files. It ports Lauren Tan's Cursor pstack with a native
 plugin per CLI, so one copy serves every agent here. `vendor/` is stow-ignored: each CLI installs the
 plugin from `~/.dotfiles/vendor/pstack-claude` rather than reading a link in `~`. It replaced the
@@ -237,7 +237,7 @@ slug: a family's versions move independently, so a new Sol does not mean a new T
 
 pstack reviews in T3 Code go to reviewers on other providers. The reviewer table in
 `.agents/AGENTS.md` lists them per lead provider, so every machine shares them: a Claude lead gets
-Codex `gpt-6.2-sol` and Antigravity `gemini-4-neon`, and a Codex lead gets Claude `claude-opus-5-5`
+Codex `gpt-6.2-sol` and Antigravity `gemini-4-neon`, and a Codex lead gets Claude `claude-opus-5-6`
 and `gemini-4-neon`. Every listed reviewer runs on each review, adding review slots when the skill
 has fewer. A machine without one of those providers reports it and runs the others. Take provider
 instance IDs and model IDs from T3's `orchestrator_capabilities`. A machine can replace a lead's
