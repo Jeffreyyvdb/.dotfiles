@@ -97,7 +97,7 @@ In T3 Code, pstack reviews of a change or PR also go to reviewers on other provi
 | Lead provider | Reviewers |
 |---|---|
 | `claudeAgent` | `codex` / `gpt-6.2-sol`, `antigravity` / `gemini-4-neon` |
-| `codex` | `claudeAgent` / `claude-opus-5-5`, `antigravity` / `gemini-4-neon` |
+| `codex` | `claudeAgent` / `claude-opus-5-6`, `antigravity` / `gemini-4-neon` |
 
 A machine can replace a lead's row with `pstack T3 reviewer` entries in `~/.agents/AGENTS.local.md`, one per reviewer, in the form `pstack T3 reviewer: <lead provider instance ID> -> <reviewer provider instance ID> / <model ID>`. The first ` / ` (with spaces) separates the provider from the model, so a model ID may itself contain `/`. Local entries for a lead replace that lead's whole row. A provider or model choice Jeffrey makes for the task overrides both.
 

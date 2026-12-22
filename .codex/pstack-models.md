@@ -7,18 +7,18 @@ bug-fix: gpt-6.2-sol
 perf-issue: gpt-6.2-sol
 hillclimb: gpt-6.2-sol
 judgment and prose: gpt-6.2-sol
-strongest judgment: gpt-6.2-astra
+strongest judgment: gpt-6.3-astra
 how explorer: gpt-6.2-sol
 how explainer: gpt-6.2-sol
 why investigators: gpt-6.2-sol
 why synthesizer: gpt-6.2-sol
 reflect tooling: gpt-6.2-sol
 reflect judgment, divergent, synthesizer: gpt-6.2-sol
-arena runners: gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
-arena cross-judge pool: gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
+arena runners: gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
+arena cross-judge pool: gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
 swarm workers: gpt-6.2-sol
-architect runners: gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
-interrogate reviewers: gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
+architect runners: gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
+interrogate reviewers: gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna
 thermos reviewers: gpt-6.2-sol
 no-comments reviewer: gpt-6.2-sol
 
