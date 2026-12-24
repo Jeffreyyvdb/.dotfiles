@@ -4,7 +4,8 @@
 # config.toml.
 [tools]
 bun = "latest"
-dotnet = "latest"
+# 10 as well: Omarchy's Pinta runs on .NET 10 through whichever dotnet is first in PATH.
+dotnet = ["latest", "10"]
 java = "temurin-21.0.13+9.0.LTS"
 pnpm = "latest"
 "npm:defuddle" = "latest"

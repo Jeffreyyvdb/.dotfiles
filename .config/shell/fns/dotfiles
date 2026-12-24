@@ -65,6 +65,10 @@ _dotfiles_stow() {
   ) && _dotfiles_on_omarchy && _dotfiles_omarchy_mise && {
     mkdir -p "$HOME/.config/mise/conf.d"
     ln -sfn "$DOTFILES_DIR/.config/mise/omarchy.toml" "$HOME/.config/mise/conf.d/dotfiles.toml"
+    # Omarchy's .NET runtime package sets DOTNET_ROOT=/usr/share/dotnet, where mise
+    # cannot install SDKs. This setting wins over it, but needs an absolute path.
+    printf '[settings.dotnet]\ndotnet_root = "%s"\n' "$HOME/.local/share/mise/dotnet-root" \
+      >"$HOME/.config/mise/conf.d/dotfiles-dotnet.toml"
   }
   _dotfiles_claude_settings
 }
