@@ -46,6 +46,15 @@ mise install
 - To stop tracking a file: add it to `.stow-local-ignore`, then run `stow -D . && dotfiles stow` to re-apply.
 - `~/.claude/settings.json` is not stowed: Claude Code rewrites it (`/config`, `claude plugin enable/disable`, permission prompts) and it holds machine paths. The keys every machine shares go in `.claude/settings.shared.json` instead, which `dotfiles stow` (and so the auto-sync) deep-merges into `~/.claude/settings.json` with jq, or python3 where jq is missing; the shared values win, every other key is kept. It sets `enabledPlugins."engineering@synced": false`: the engineering plugin is synced from the claude.ai account and bundles ten MCP servers (Slack, Linear, Notion, Datadog, …) that are never signed in to, so every session warned about each one. Uninstalling it on claude.ai would stop the sync itself.
 
+## Omarchy
+
+This repo started as a copy of Omarchy 3.4's config for machines without Omarchy. On Omarchy 4+ (`_dotfiles_on_omarchy`), `dotfiles stow` skips alacritty, ghostty, tmux, btop, starship and all of nvim except `lua/plugins/easy-dotnet.lua`, plus the instruction links Omarchy already made (see the README's Omarchy section). Things to know before changing that:
+
+- Stow leaves ignored paths alone when unlinking too, so a machine that linked them earlier keeps its links.
+- Never ignore a path that is already a stow link when it is the only thing left in its directory: stow then folds the whole directory into this repo. That is why the instruction links are skipped one by one, and only when they point at `~/.agents/AGENTS.md`.
+- Omarchy's updates skip Neovim files reached through a symlink, so a stowed nvim config there misses its fixes.
+- `easy-dotnet.lua` sets up the mise dotnet `PATH` itself, so it also works on top of Omarchy's `init.lua`.
+
 ## Architecture
 
 ### Shell config loading order
@@ -55,6 +64,8 @@ Both `.bashrc` (Linux) and `.zshrc` (macOS) follow the same pattern:
 1. Source `~/.bashrc.local` / `~/.zshrc.local` — machine-specific, git-ignored, not stowed
 2. Source `~/.config/shell/rc` — shared entry point that loads `envs`, `aliases`, `functions`
 3. Init starship, zoxide, mise
+
+On Omarchy 4+, `.bashrc` first sources Omarchy's `env-bootstrap` (also for non-interactive shells), and `rc` loads `/usr/share/omarchy/default/bash/rc` plus `fns/dotfiles` instead of `aliases` and `functions`. Step 3 is then skipped: Omarchy's init already did it, and a second `mise activate` puts mise's shims ahead of Omarchy's claude/codex account switcher.
 
 The shared config lives entirely in `.config/shell/`:
 - `envs` — exports (`EDITOR=nvim`, `BAT_THEME=ansi`)
@@ -68,7 +79,9 @@ The shared config lives entirely in `.config/shell/`:
 
 ### mise-managed tools
 
-`.config/mise/config.toml` declares the tool versions. `mise install` installs them. Tools: `bun` (latest), `dotnet` (latest), `node` (lts), `pnpm` (latest), `python` (latest), `tmux` (latest), and the npm CLIs `defuddle` (web page → clean Markdown), `knap` (Markdown templates from JSON/CSV) and `obsidian-headless` (`ob`: Obsidian Sync/Publish without the desktop app), used by the Obsidian agent skills. `experimental = true` is on for any future GitHub plugins.
+`.config/mise/config.toml` declares the tool versions. `mise install` installs them. Tools: `bun`, `claude`, `codex`, `dotnet`, `gh`, `pnpm`, `python`, `tmux` and `uv` (all latest), `java` (Temurin 21), `node` (26), and the npm CLIs `defuddle` (web page → clean Markdown), `knap` (Markdown templates from JSON/CSV) and `obsidian-headless` (`ob`: Obsidian Sync/Publish without the desktop app), used by the Obsidian agent skills. `experimental = true` is on for any future GitHub plugins.
+
+`.config/mise/omarchy.toml` is the shorter list for Omarchy, which installs claude, codex, gh, node, python, tmux and uv outside mise. It is stow-ignored; `dotfiles stow` links it to `~/.config/mise/conf.d/dotfiles.toml` there. A tool every machine needs goes in both files. The full list stays in `config.toml` on purpose: had it been split into a shared and a non-Omarchy file, a machine whose restow fails on a conflict would lose node, python and claude.
 
 ### Minimum release age (supply-chain cooldown)
 
@@ -144,7 +157,8 @@ in the working tree but stays untracked). How each CLI gets it:
 
 - **Claude Code** expands the `@~/.agents/AGENTS.local.md` import line; a missing file is skipped.
 - **opencode** does not expand `@` imports; `.config/opencode/opencode.json` lists the file under
-  `instructions`.
+  `instructions`. `opencode.json` sets both `update` (opencode 2) and `autoupdate` (opencode 1 ignores
+  `update`). `tui.json` stays: opencode 2 migrates its theme into the untracked `cli.json`.
 - **Copilot CLI** has no global `AGENTS.md` and no imports, and it ignores symlinks in
   `~/.copilot/instructions/`. It does load `*.instructions.md` from `<dir>/.github/instructions/`
   for each dir in `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` (set to `~/.agents` in `.config/shell/envs`),

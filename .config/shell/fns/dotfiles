@@ -34,6 +34,25 @@ _dotfiles_stow() {
   _dotfiles_unfold
   ( cd "$DOTFILES_DIR" || exit 1
     for d in $(_dotfiles_real_dirs); do mkdir -p "$HOME/$d"; done
+    if _dotfiles_on_omarchy; then
+      # Omarchy ships and updates these itself. Stow leaves ignored paths alone
+      # when unlinking too, so a machine that linked them earlier keeps its links.
+      set -- --ignore='\.config/(alacritty|ghostty|tmux|btop|starship\.toml)' "$@"
+      if _dotfiles_omarchy_nvim; then
+        # Omarchy's config plus our one extra plugin file.
+        set -- --ignore='\.config/nvim/(?!lua(/plugins(/easy-dotnet\.lua)?)?$).+' "$@"
+      else
+        set -- --ignore='\.config/nvim' "$@"
+      fi
+      # `omarchy agent instructions` (4.6+) already links these to ~/.agents/AGENTS.md.
+      # Only skip links it owns: when just ignored stow links are left in a directory,
+      # stow folds that directory into this repo.
+      for d in .claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md \
+        .copilot/copilot-instructions.md .gemini/config/AGENTS.md; do
+        [ "$(readlink "$HOME/$d")" = "$HOME/.agents/AGENTS.md" ] && set -- --ignore="$d" "$@"
+      done
+      _dotfiles_omarchy_mise && set -- --ignore='\.config/mise' "$@"
+    fi
     case "$(uname -s)" in
       Linux)
         stow --restow --target="$HOME" "$@" .
@@ -43,8 +62,32 @@ _dotfiles_stow() {
           --ignore='\.config/user-tmpfiles\.d' "$@" .
         ;;
     esac
-  )
+  ) && _dotfiles_on_omarchy && _dotfiles_omarchy_mise && {
+    mkdir -p "$HOME/.config/mise/conf.d"
+    ln -sfn "$DOTFILES_DIR/.config/mise/omarchy.toml" "$HOME/.config/mise/conf.d/dotfiles.toml"
+  }
   _dotfiles_claude_settings
+}
+
+# Omarchy 4 and later, which keeps its defaults in a system package.
+_dotfiles_on_omarchy() {
+  [ -r /usr/share/omarchy/default/bash/rc ]
+}
+
+# True when ~/.config/nvim is Omarchy's copy rather than linked to this repo.
+_dotfiles_omarchy_nvim() {
+  [ -d "$HOME/.config/nvim/lua/plugins" ] &&
+    [ ! "$HOME/.config/nvim/init.lua" -ef "$DOTFILES_DIR/.config/nvim/init.lua" ]
+}
+
+# True when this machine has, outside mise, every tool that .config/mise/config.toml
+# lists and .config/mise/omarchy.toml leaves out, and does not use the full list yet.
+_dotfiles_omarchy_mise() {
+  local t
+  [ "$HOME/.config/mise/config.toml" -ef "$DOTFILES_DIR/.config/mise/config.toml" ] && return 1
+  for t in claude codex gh node python tmux uv; do
+    [ -x "/usr/bin/$t" ] || [ -x "$HOME/.local/bin/$t" ] || return 1
+  done
 }
 
 # Merge .claude/settings.shared.json into ~/.claude/settings.json. That file

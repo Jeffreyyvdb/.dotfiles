@@ -314,7 +314,7 @@ omarchy theme set matte-black
 omarchy theme set flexoki-light
 ```
 
-This changes the theme across your entire system (terminal, Hyprland, Neovim, VS Code, Waybar). Neovim picks up the change via the hot-reload plugin.
+This changes the theme across your entire system (terminal, Hyprland, Neovim, VS Code, the bar). Neovim picks up the change via the hot-reload plugin.
 
 Inside Neovim, you can also:
 - `:colorscheme catppuccin` to temporarily switch (resets on restart)

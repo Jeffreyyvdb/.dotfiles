@@ -1,5 +1,14 @@
 source ~/.config/shell/envs
-source ~/.config/shell/aliases
-source ~/.config/shell/functions
+
+if [ -n "$BASH_VERSION" ] && [ -r /usr/share/omarchy/default/bash/rc ]; then
+  # Omarchy ships newer versions of the aliases and functions here, so use its own
+  # and add only the `dotfiles` command. Skipped when ~/.bashrc.local loaded them.
+  declare -F _omarchy_prioritize_agent_accounts_path >/dev/null ||
+    source /usr/share/omarchy/default/bash/rc
+  source ~/.config/shell/fns/dotfiles
+else
+  source ~/.config/shell/aliases
+  source ~/.config/shell/functions
+fi
 
 [ "${DOTFILES_AUTO_SYNC:-1}" != "0" ] && _dotfiles_autocheck
