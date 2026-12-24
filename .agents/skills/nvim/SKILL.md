@@ -15,7 +15,7 @@ This skill knows the user's Neovim configuration and can answer questions about 
 - **Omarchy layer**: Theme hot-reload system, transparency, 14 pre-loaded colorschemes
 - **Leader key**: `<Space>`
 - **Custom overrides**: Absolute line numbers (relative disabled), no custom keymaps
-- **LazyVim extras enabled**: `editor.neo-tree`, `lang.dotnet`
+- **LazyVim extras enabled**: `editor.neo-tree` (.NET comes from `easy-dotnet.nvim`, not the `lang.dotnet` extra)
 - **Picker**: Snacks.nvim picker (default in LazyVim, NOT Telescope/fzf-lua)
 - **Key plugins**: which-key, neo-tree, gitsigns, flash, trouble, snacks, bufferline, lualine, conform, nvim-lint, mason, blink.cmp, noice, grug-far, persistence, todo-comments
 

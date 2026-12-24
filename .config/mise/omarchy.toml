@@ -1,0 +1,19 @@
+# Tool list for Omarchy, which installs claude, codex, gh, node, python, tmux and uv
+# outside mise. `dotfiles stow` links it to ~/.config/mise/conf.d/dotfiles.toml there,
+# in place of config.toml. Other machines never load it. Keep the rest in step with
+# config.toml.
+[tools]
+bun = "latest"
+dotnet = "latest"
+java = "temurin-21.0.13+9.0.LTS"
+pnpm = "latest"
+"npm:defuddle" = "latest"
+"npm:knap" = "latest"
+"npm:obsidian-headless" = "latest"
+
+[settings]
+experimental = true
+minimum_release_age = "24h"
+
+[settings.upgrade]
+auto_prune = false

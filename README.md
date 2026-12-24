@@ -2,7 +2,7 @@
 
 Personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/) for macOS, Ubuntu, and Arch Linux.
 
-The tool choices and config here are largely based on [Omarchy Linux](https://omarchy.org/) — this repo carries that setup across machines that don't run Omarchy (work/personal Macs and Ubuntu servers).
+The tool choices and config here are largely based on [Omarchy Linux](https://omarchy.org/) — this repo carries that setup to machines that don't run Omarchy (Macs and Ubuntu servers). On Omarchy 4 and later it adds only what Omarchy doesn't ship; see [Omarchy](#omarchy).
 
 ## Implement with an Agent
 
@@ -38,7 +38,7 @@ The agent should work through the OS-specific tables below rather than guessing 
 | Editor | Neovim (LazyVim) with .NET/C# support |
 | Git | Git, Lazygit, Delta |
 | Multiplexer | tmux |
-| AI / Dev Tools | OpenCode, Claude, Entire CLI |
+| AI / Dev Tools | OpenCode, Claude |
 | System Monitor | btop |
 | Shell Functions | SSH port forwarding, tmux dev layouts, video/image transcoding, compression |
 
@@ -93,11 +93,7 @@ export PATH="$HOME/.local/bin:$PATH"
 eval "$($HOME/.local/bin/mise activate bash)"
 ```
 
-**Omarchy Linux** (`~/.bashrc.local`):
-
-```bash
-source ~/.local/share/omarchy/default/bashrc
-```
+**Omarchy Linux**: nothing needed. `.bashrc` loads Omarchy's defaults itself. See [Omarchy](#omarchy) before you stow.
 
 ### 5. Stow
 
@@ -118,7 +114,7 @@ See the [Dependencies](#dependencies) section below.
 mise install
 ```
 
-This installs dotnet, node, python, tmux, and Entire CLI as defined in `.config/mise/config.toml`.
+This installs the tools in `.config/mise/config.toml`, or the shorter `.config/mise/omarchy.toml` on Omarchy.
 
 ## Dependencies
 
@@ -232,13 +228,38 @@ These tools are auto-installed when you run `mise install`:
 | Tool | Version |
 |------|---------|
 | dotnet | latest |
-| node | lts |
+| node | 26 |
 | python | latest |
 | tmux | latest |
-| [Entire CLI](https://entire.io) | latest |
+| bun, pnpm, uv, gh, claude, codex | latest |
+| java | Temurin 21 |
 | [defuddle](https://github.com/kepano/defuddle) (npm) | latest |
 | [knap](https://github.com/obsidianmd/knap) (npm) | latest |
 | [obsidian-headless](https://help.obsidian.md/headless) (npm, `ob`) | latest |
+
+## Omarchy
+
+On Omarchy 4 and later (detected by `/usr/share/omarchy/default/bash/rc`), Omarchy's own versions are newer than the copies here and get updates, so this repo steps aside:
+
+| Part | On Omarchy |
+|------|------------|
+| Shell | Omarchy's aliases, functions, starship, zoxide and mise setup, plus this repo's `envs` and `dotfiles` command |
+| Alacritty, Ghostty, tmux, btop, Starship | Omarchy's, not stowed |
+| Neovim | Omarchy's, plus `lua/plugins/easy-dotnet.lua` |
+| mise | `.config/mise/omarchy.toml` (linked as `~/.config/mise/conf.d/dotfiles.toml`) when claude, codex, gh, node, python, tmux and uv are all installed outside mise; otherwise the full `config.toml` |
+| Instruction files | Omarchy's links to `~/.agents/AGENTS.md`, which is this repo's file |
+
+Omarchy creates a few files that this repo replaces. Move them out of the way before the first `dotfiles stow`, because stow links nothing at all while one is in the way:
+
+```bash
+sudo pacman -S --needed stow git-delta
+mkdir -p ~/dotfiles-backup
+mv ~/.bashrc ~/.agents/AGENTS.md ~/.config/git/config ~/.config/lazygit/config.yml \
+  ~/.config/opencode/opencode.json ~/dotfiles-backup/
+source ~/.dotfiles/.config/shell/fns/dotfiles && dotfiles stow
+```
+
+A machine that was stowed before this split keeps its existing links. To switch its Neovim to Omarchy's config, run `rm ~/.config/nvim` (only if it is a symlink), then `omarchy-nvim-setup` and `dotfiles stow`.
 
 ## Shell Config Structure
 
