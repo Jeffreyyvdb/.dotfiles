@@ -5,10 +5,11 @@
 #
 #   ~/.agents/bin/heavy bun run check
 #   ~/.agents/bin/heavy dotnet test MusicHoarder.Api.Tests/MusicHoarder.Api.Tests.csproj
-#   ~/.agents/bin/heavy --status        # who holds the slots, and free memory
+#   ~/.agents/bin/heavy --status        # who holds the slots, who waits, free memory
 #
-# It waits for a slot, then for MemAvailable to reach a floor, runs the command
-# with the slot held, and exits with the command's status. Do not wrap things that
+# It waits for a slot, first come, first served, then for MemAvailable to reach a
+# floor, runs the command with the slot held, and exits with the command's status.
+# If it had to wait, its last line on stderr says how long. Do not wrap things that
 # keep running (dev servers, `bun perf up`): the slot would be held until they stop.
 #
 # Env: HEAVY_SLOTS      concurrent heavy jobs (default: 1 per 7 GiB of RAM, min 1);
@@ -58,6 +59,28 @@ elif [ -d "/run/user/$uid" ]; then dir=/run/user/$uid/heavy-jobs
 else dir=/tmp/heavy-jobs-$uid
 fi
 
+# "waited 3m12s, pid 123 in /dir: cmd" for a waiting heavy; fails if it is not one.
+describe() {
+  local secs args
+  read -r secs args < <(ps -o etimes=,args= -p "$1" 2>/dev/null)
+  case ${args:-} in *heavy\ *) ;; *) return 1 ;; esac
+  printf 'waited %dm%02ds, pid %s in %s: %s\n' $(( secs / 60 )) $(( secs % 60 )) \
+    "$1" "$(readlink "/proc/$1/cwd")" "${args#*heavy }"
+}
+
+# Pids of the heavy jobs in the queue, in order: the holder of the queue lock ("-" if
+# it could not write its pid), then the parents of the flock processes blocked on it,
+# which the kernel lists in the order it will wake them.
+queued() {
+  local f=$dir/queue inode pid=""
+  [ -e "$f" ] && ! flock -n "$f" true 2>/dev/null || return 0
+  read -r pid < "$f"
+  echo "${pid:--}"
+  inode=$(stat -c %i "$f")
+  awk -v i=":$inode$" '$2 == "->" && $3 == "FLOCK" && $7 ~ i { print $6 }' /proc/locks |
+    while read -r pid; do ps -o ppid= -p "$pid"; done
+}
+
 status() {
   echo "slots: $slots, waiting for ${min_avail} MiB available before a start"
   local avail
@@ -71,6 +94,14 @@ status() {
     else
       echo "slot $i: free"
     fi
+  done
+  local n=0 pid line
+  for pid in $(queued); do
+    if ! line=$(describe "$pid"); then
+      [ "$n" -eq 0 ] || continue
+      line="waiting, but could not note who it is (sandboxed)"
+    fi
+    echo "queue $(( ++n )): $line"
   done
 }
 
@@ -87,14 +118,22 @@ fi
 
 mkdir -p "$dir" 2>/dev/null
 
-# Take the first free slot. Open read-write where we can (to note who holds it);
-# a sandbox that cannot write here can still lock an existing file read-only.
+if [ ! -w "$dir" ] && [ ! -e "$dir/slot.0" ]; then
+  msg "cannot create locks in $dir; running without a slot"
+  exec "$@"
+fi
+
+# Open a lock file as $fd. Read-write where we can (to note who holds it); a sandbox
+# that cannot write here can still lock an existing file read-only.
+open_lock() {
+  # The braces keep 2>/dev/null temporary; on a bare exec it would stick.
+  { exec {fd}<>"$1"; } 2>/dev/null || { exec {fd}<"$1"; } 2>/dev/null
+}
+
 take_slot() {
-  local i f
+  local i
   for (( i = 0; i < slots; i++ )); do
-    f=$dir/slot.$i
-    # The braces keep 2>/dev/null temporary; on a bare exec it would stick.
-    if { exec {fd}<>"$f"; } 2>/dev/null || { exec {fd}<"$f"; } 2>/dev/null; then
+    if open_lock "$dir/slot.$i"; then
       if flock -n "$fd"; then
         slot=$i
         return 0
@@ -107,21 +146,41 @@ take_slot() {
 
 start=$SECONDS
 said=""
+noted=""
+say_waiting() {
+  [ -n "$said" ] || msg "all $slots slot(s) busy; waiting in line (heavy --status shows the queue)"
+  said=1
+}
+give_up() {
+  msg "gave up after ${max_wait}s waiting for a slot"
+  exit 75
+}
+
+# First come, first served: only the holder of the queue lock looks for a slot, and
+# the rest block on that lock. The kernel hands it on in order of arrival and drops a
+# waiter that dies, so there are no tickets to clean up. Without a queue file (a
+# sandbox that cannot create it) we just compete for a slot. Children that can
+# outlive us must not keep our locks or our output open.
+if open_lock "$dir/queue"; then
+  queue=$fd
+  if ! flock -n "$queue"; then
+    say_waiting
+    if ! flock -w "$max_wait" "$queue" >/dev/null 2>&1; then
+      (( SECONDS - start < max_wait )) || give_up
+    fi
+  fi
+  { echo "$$" > "$dir/queue"; } 2>/dev/null && noted=1
+else
+  exec {queue}</dev/null
+fi
 while ! take_slot; do
-  if [ ! -w "$dir" ] && [ ! -e "$dir/slot.0" ]; then
-    msg "cannot create locks in $dir; running without a slot"
-    exec "$@"
-  fi
-  if [ -z "$said" ]; then
-    msg "all $slots slot(s) busy; waiting (heavy --status shows who holds them)"
-    said=1
-  fi
-  if (( SECONDS - start >= max_wait )); then
-    msg "gave up after ${max_wait}s waiting for a slot"
-    exit 75
-  fi
-  sleep 3
+  say_waiting
+  (( SECONDS - start < max_wait )) || give_up
+  sleep 1 {queue}>&- >/dev/null 2>&1
 done
+[ -z "$noted" ] || : > "$dir/queue"
+exec {queue}>&-
+slot_wait=$(( SECONDS - start ))
 
 # Slot held. Note who holds it, then wait for memory to come back if it is low.
 { printf '%s pid %s in %s: %s\n' "$(date +%H:%M:%S)" "$$" "$PWD" "$*" > "$dir/slot.$slot"; } 2>/dev/null
@@ -137,8 +196,9 @@ while :; do
     msg "gave up after ${max_wait}s: memory stayed below ${min_avail} MiB"
     exit 75
   fi
-  sleep 3
+  sleep 3 {fd}>&- >/dev/null 2>&1
 done
+mem_wait=$(( SECONDS - start - slot_wait ))
 
 # Run with the lock fd closed in the child, so a process it leaves behind cannot
 # keep the slot. Forward TERM/INT/HUP so stopping heavy stops the job.
@@ -150,4 +210,6 @@ while :; do
   rc=$?
   kill -0 "$child" 2>/dev/null || break
 done
+(( slot_wait + mem_wait == 0 )) ||
+  msg "waited ${slot_wait}s for a slot and ${mem_wait}s for memory before this command started"
 exit "$rc"
