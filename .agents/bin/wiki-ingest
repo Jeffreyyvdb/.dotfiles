@@ -49,6 +49,9 @@ to main yourself. No PR and no review are needed.
    Read the existing pages for every project, tool or concept the facts touch,
    and today's session-log page if it exists. Search index.md for the names you
    need rather than reading it whole.
+   log.md, index.md and the large hub pages are over the Read tool's size limit:
+   find line numbers with grep -n, then Read with offset and a limit of at most
+   80. Never Read log.md; use tail, and append to it from the shell.
 2. Follow the schema's Ingest steps 4-7, without the "discuss with the user"
    step. Put each fact on the hub or entity page it belongs to, updating in
    place rather than creating duplicates, and replace statements the facts make
@@ -97,11 +100,13 @@ EOF
   elif command -v gtimeout >/dev/null; then limit=(gtimeout "${WIKI_INGEST_TIMEOUT:-30m}")
   fi
 
+  # auto, not acceptEdits: with nobody to approve, acceptEdits refuses plain shell
+  # commands (tail, cat >>, cd && git), and each run lost about seven calls to that.
   # A rebase conflict must not open an editor in a run with no terminal.
   export GIT_EDITOR=true
   env ${unset[@]+"${unset[@]}"} ${limit[@]+"${limit[@]}"} \
     claude -p "$prompt" ${model[@]+"${model[@]}"} \
-    --permission-mode acceptEdits \
+    --permission-mode auto \
     --allowedTools Read Edit Write Glob Grep 'Bash(git *)' \
     </dev/null
   echo "wiki-ingest: $(stamp) done"
