@@ -283,6 +283,14 @@ source ~/.dotfiles/.config/shell/fns/dotfiles && dotfiles stow
 
 Do not add `.codex` to `.stow-local-ignore` — that would stop the skill symlinks being linked at all.
 
+## Agent evals
+
+The private repo `Jeffreyyvdb/agent-evals` scores this repo's instructions, skills and scripts against
+sandboxed `claude -p` runs. Before and after changing `.agents/AGENTS.md`, a skill or a script in
+`.agents/bin`, run the cases it touches there: `./run.py run '<cases>' --sut <this checkout>`, and
+`--sut main` for the comparison. It stays out of this repo because its cases come from private
+sessions: never copy cases, transcripts or results here.
+
 ## Ubuntu-specific notes
 
 `fd` and `bat` are packaged as `fd-find`/`fdfind` and `batcat` on Ubuntu. Symlinks are needed:

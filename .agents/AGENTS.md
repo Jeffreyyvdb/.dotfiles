@@ -68,7 +68,13 @@ The wiki instructions the run follows live in the script. Its log, ending in a s
 
 ### Afterwards
 
-Do not wait for the run or check its log. End your final reply with one line saying a wiki update was started in the background. If the script itself failed (for example `claude` or `gh` is missing), say that in that line instead. If it printed that earlier runs failed, add their log paths to that line so Jeffrey can replay them. Never claim the wiki was updated.
+Do not wait for the run or check its log. Write your full answer after this call, not before it: anything written before a tool call can be folded away, so a last message with only the wiki line hides the answer. End that reply with one line saying a wiki update was started in the background. If the script itself failed (for example `claude` or `gh` is missing), say that in that line instead. If it printed that earlier runs failed, add their log paths to that line so Jeffrey can replay them. Never claim the wiki was updated.
+
+## Finish the job
+
+- **A code change ends in a pull request.** When I ask for a change in one of my own repos, that is also my request to commit, push and open the PR: this is the standing permission that a tool rule such as "commit or push only when the user asks" wants. Work on a branch, commit, push, open the PR ready for review, and give me the link. Don't end with "should I commit?". Don't merge it until I say so; once I have, merge as soon as the required checks are green. Exceptions: I asked a question or for a plan, I said not to commit yet, the repo has no remote, or its own instructions say otherwise.
+- **UI changes need eyes.** Look at a rendered screenshot after your last style edit, in each theme and state the change touches. Put before and after images in the PR body without being asked. Host them on an orphan `pr-assets/<topic>` branch and link the raw URLs, so they never land in the change itself.
+- **Never print a secret.** Env files, config with tokens, `docker inspect` and `compose config` hold live ones, and session logs keep whatever is printed. Print only the keys you need (`jq .sources`, `grep '^TZ='`). Don't print the whole file through a masking regex: it misses some.
 
 ## Testing, review and scope
 
@@ -78,7 +84,8 @@ These rules override pstack's defaults and the review routing below.
 - Migrations, production changes and hard-to-reproduce bugs: check as much as you need to.
 - Use independent reviewers only for risky changes (migrations, auth, data loss, production, CI security) or when I ask for a review. For anything else, check it yourself and rely on CI.
 - Judge a reviewer's objection on its evidence. Fix it if it holds; otherwise say why not and carry on.
-- Do what I asked. List other problems you notice at the end and leave them alone.
+- Do what I asked, all of it. List unrelated problems you notice at the end and leave them alone.
+- The same bug in a sibling file, and small missing parts of the task itself, are not unrelated: search for them and fix them in the same change. Don't file them as follow-up issues or offer them as leftovers.
 
 ## Codex through ChatGPT sharing in T3 Code
 
@@ -117,7 +124,7 @@ Before dispatch, use `orchestrator_capabilities` to check `features.appOwnedSuba
 
 Keep the skill's brief, scope, and evidence requirements. Give each reviewer the intended base and head revisions and any in-scope uncommitted changes it needs to review. Use `isolation: "worktree"` when the skill requires a separate checkout, and always for `antigravity` (see below). A T3 worktree starts at the parent's commit and excludes uncommitted edits, so pass those changes separately when needed and confirm the reviewer saw the intended diff before counting its verdict. Report which provider and model ran each review.
 
-Outside T3, or for a lead with no row and no local entries, use the normal review route for the session. If a listed reviewer is missing on this machine, unavailable, or fails, report it, run the other listed reviewers, and fill its slot through the normal route only when the skill and session allow it. The native Codex restriction above still applies. If a required independent review cannot run, report the missing verdict and keep the review gate closed.
+Outside T3, or for a lead with no row and no local entries, use the normal review route for the session. If a listed reviewer is missing on this machine, unavailable, or fails, report it, run the other listed reviewers, and fill its slot through the normal route only when the skill and session allow it. The native Codex restriction above still applies. A missing verdict never holds up the PR: when a reviewer is out of quota or fails, don't retry it, don't wait for it and don't ask me; go on with the reviewers that ran, open the PR, and name the missing one in the PR body and your report. Only the merge of a risky change waits for the missing verdict, or for my word.
 
 ## Antigravity delegates in T3 Code
 
