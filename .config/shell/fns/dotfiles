@@ -1,7 +1,8 @@
-# dotfiles sync — auto-fetch on shell startup, never auto-commit.
+# dotfiles sync — auto-fetch on shell startup, apply on request, never auto-commit.
 #
 # On startup (_dotfiles_autocheck, called from .config/shell/rc):
-#   - clean tree + behind remote  -> fast-forward apply + restow
+#   - clean tree + behind remote  -> banner with the command to apply, or with
+#                                    DOTFILES_AUTO_SYNC=1 fast-forward + restow
 #   - uncommitted local changes   -> banner only, no merge (you decide)
 #   - diverged / unpushed         -> banner only
 #   - up to date                  -> silent
@@ -16,8 +17,12 @@
 #                      `stow .`, also for the first install
 #
 # Override in ~/.zshrc.local / ~/.bashrc.local:
-#   DOTFILES_AUTO_SYNC       set 0 to disable startup fetch/apply entirely; the
-#                            manual `dotfiles` command still works (default 1)
+#   DOTFILES_AUTO_SYNC       unset: fetch and show pending commits, apply nothing.
+#                            1: apply them at shell startup. Whoever can push to the
+#                            remote then runs code here, so leave it unset on
+#                            servers and other machines that matter.
+#                            0: no startup fetch or banner. The manual `dotfiles`
+#                            command always works.
 #   DOTFILES_DIR             (default $HOME/.dotfiles)
 #   DOTFILES_FETCH_INTERVAL  seconds between background fetches (default 43200 = 12h)
 
@@ -243,6 +248,10 @@ _dotfiles_autocheck() {
   fi
 
   if [ "$behind" -gt 0 ] && [ "$ahead" -eq 0 ]; then
+    if [ "${DOTFILES_AUTO_SYNC:-}" != "1" ]; then
+      _dotfiles_say 33 "⬇ dotfiles: $behind new commit(s), run 'dotfiles apply' to apply"
+      return 0
+    fi
     if git -C "$DOTFILES_DIR" merge --ff-only "$upstream" >/dev/null 2>&1; then
       _dotfiles_stow >/dev/null 2>&1
       _dotfiles_say 32 "✓ dotfiles: applied $behind remote commit(s)"

@@ -30,6 +30,9 @@ remove it from history.
 # After adding new files/dirs that need symlinking (wraps `stow --restow -v .`)
 dotfiles stow
 
+# Fetch and apply new commits (shells only announce them unless DOTFILES_AUTO_SYNC=1)
+dotfiles apply
+
 # Reload shell config without restarting
 source ~/.bashrc        # Linux
 source ~/.zshrc         # macOS

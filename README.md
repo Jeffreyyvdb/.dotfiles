@@ -22,8 +22,8 @@ Read the repo's README first, then:
 7. Run `mise install`.
 
 Tell me before overwriting anything, and stop if something conflicts.
-Note: this repo auto-syncs from git on every new shell — if I don't want that,
-set `export DOTFILES_AUTO_SYNC=0` in my local rc (see the Dotfiles Sync section).
+Note: new shells only tell me about new commits; I apply them with `dotfiles apply`.
+Don't turn on DOTFILES_AUTO_SYNC unless I ask (see the Dotfiles Sync section).
 ```
 
 The agent should work through the OS-specific tables below rather than guessing package names. Everything it does maps to the manual [Quick Start](#quick-start) steps, so you can review each one.
@@ -303,17 +303,17 @@ The `.bashrc` and `.zshrc` source `.*.local` files **before** the shared config,
 
 ## Dotfiles Sync
 
-Every interactive shell keeps this repo in sync with the remote automatically (defined in `.config/shell/fns/dotfiles`). The goal is that opening a terminal on any machine pulls in the latest committed config without you remembering to `git pull` and `stow`.
+Every interactive shell checks the remote for new commits (defined in `.config/shell/fns/dotfiles`) and tells you when there are any. It applies them only on machines that opt in, because applying runs whatever was pushed.
 
 **On startup it:**
 
 - Runs a **throttled background `git fetch`** (never blocks the shell on the network — the result is used by the *next* shell).
-- If the working tree is **clean and behind** the remote → **fast-forwards and runs `dotfiles stow`** automatically, then prints `✓ dotfiles: applied N remote commit(s)`.
+- If the working tree is **clean and behind** the remote → prints `⬇ dotfiles: N new commit(s), run 'dotfiles apply' to apply`. With `DOTFILES_AUTO_SYNC=1` it **fast-forwards and runs `dotfiles stow`** instead, then prints `✓ dotfiles: applied N remote commit(s)`.
 - If you have **uncommitted local changes** → prints a banner listing them and does **nothing else** (never auto-merges over your work).
 - If the branch has **diverged** or has **unpushed commits** → prints a banner only.
 - If **up to date** → silent.
 
-It **never auto-commits and never auto-pushes** — only fast-forwards a clean tree.
+It **never auto-commits and never auto-pushes**. To read the pending commits first: `git -C ~/.dotfiles log -p HEAD..@{u}`.
 
 **Manual command** (works regardless of the auto-sync setting):
 
@@ -324,21 +324,21 @@ It **never auto-commits and never auto-pushes** — only fast-forwards a clean t
 | `dotfiles diff` | Show uncommitted local changes |
 | `dotfiles stow` | Stow the repo into `$HOME` (also the first install) |
 
-### Turning it off / tuning
+### Auto-apply / tuning
 
 Set these in `~/.zshrc.local` / `~/.bashrc.local` (sourced before the shared config):
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `DOTFILES_AUTO_SYNC` | `1` | Set `0` to disable the startup fetch/apply entirely. The manual `dotfiles` command still works. |
+| `DOTFILES_AUTO_SYNC` | unset | Unset: fetch and show the banner, apply nothing. `1`: apply new commits at shell startup. `0`: no startup fetch or banner. The manual `dotfiles` command always works. |
 | `DOTFILES_FETCH_INTERVAL` | `43200` | Seconds between background fetches (12h). |
 | `DOTFILES_DIR` | `$HOME/.dotfiles` | Repo location. |
 
-To opt out completely:
+To apply automatically on a machine where that risk is acceptable (whoever can push to the remote runs code there):
 
 ```bash
 # ~/.zshrc.local (macOS) or ~/.bashrc.local (Linux)
-export DOTFILES_AUTO_SYNC=0
+export DOTFILES_AUTO_SYNC=1
 ```
 
 ## Agent Memory Guards (Linux)
