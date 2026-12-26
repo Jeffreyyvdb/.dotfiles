@@ -34,7 +34,7 @@ The agent should work through the OS-specific tables below rather than guessing 
 |----------|-------|
 | Terminal Emulators | Alacritty, Ghostty |
 | Shell | Zsh (macOS), Bash (Linux/Omarchy), shared cross-platform config |
-| Prompt | Starship: directory and git, plus `user@host` over SSH, duration of commands over 2s, background jobs and exit codes |
+| Prompt | Starship: `user@host`, directory and git, plus duration of commands over 2s, background jobs and exit codes |
 | Editor | Neovim (LazyVim) with .NET/C# support |
 | Git | Git, Lazygit, Delta |
 | Multiplexer | tmux |
