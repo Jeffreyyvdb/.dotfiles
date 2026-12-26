@@ -34,7 +34,7 @@ The agent should work through the OS-specific tables below rather than guessing 
 |----------|-------|
 | Terminal Emulators | Alacritty, Ghostty |
 | Shell | Zsh (macOS), Bash (Linux/Omarchy), shared cross-platform config |
-| Prompt | Starship |
+| Prompt | Starship: directory and git, plus `user@host` over SSH, duration of commands over 2s, background jobs and exit codes |
 | Editor | Neovim (LazyVim) with .NET/C# support |
 | Git | Git, Lazygit, Delta |
 | Multiplexer | tmux |
@@ -244,7 +244,8 @@ On Omarchy 4 and later (detected by `/usr/share/omarchy/default/bash/rc`), Omarc
 | Part | On Omarchy |
 |------|------------|
 | Shell | Omarchy's aliases, functions, starship, zoxide and mise setup, plus this repo's `envs` and `dotfiles` command |
-| Alacritty, Ghostty, tmux, btop, Starship | Omarchy's, not stowed |
+| Alacritty, Ghostty, tmux, btop | Omarchy's, not stowed |
+| Starship | This repo's `starship.toml`, replacing Omarchy's default; an edited `~/.config/starship.toml` is kept |
 | Neovim | Omarchy's, plus `lua/plugins/easy-dotnet.lua` |
 | mise | `.config/mise/omarchy.toml` (linked as `~/.config/mise/conf.d/dotfiles.toml`) when claude, codex, gh, node, python, tmux and uv are all installed outside mise; otherwise the full `config.toml` |
 | Instruction files | Omarchy's links to `~/.agents/AGENTS.md`, which is this repo's file |

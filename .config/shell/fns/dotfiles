@@ -37,7 +37,8 @@ _dotfiles_stow() {
     if _dotfiles_on_omarchy; then
       # Omarchy ships and updates these itself. Stow leaves ignored paths alone
       # when unlinking too, so a machine that linked them earlier keeps its links.
-      set -- --ignore='\.config/(alacritty|ghostty|tmux|btop|starship\.toml)' "$@"
+      set -- --ignore='\.config/(alacritty|ghostty|tmux|btop)' "$@"
+      _dotfiles_omarchy_starship || set -- --ignore='\.config/starship\.toml' "$@"
       if _dotfiles_omarchy_nvim; then
         # Omarchy's config plus our one extra plugin file.
         set -- --ignore='\.config/nvim/(?!lua(/plugins(/easy-dotnet\.lua)?)?$).+' "$@"
@@ -76,6 +77,22 @@ _dotfiles_stow() {
 # Omarchy 4 and later, which keeps its defaults in a system package.
 _dotfiles_on_omarchy() {
   [ -r /usr/share/omarchy/default/bash/rc ]
+}
+
+# The prompt is this repo's on Omarchy too. Omarchy copies its default into
+# ~/.config, and stow links nothing at all while a real file is in the way, so
+# swap an unedited copy for the link stow would make. Returns 1 for a file that
+# differs from the default: it may hold the user's edits, so it stays.
+_dotfiles_omarchy_starship() {
+  local target="$HOME/.config/starship.toml"
+  [ -e "$target" ] || [ -L "$target" ] || return 0
+  [ "$target" -ef "$DOTFILES_DIR/.config/starship.toml" ] && return 0
+  if [ ! -L "$target" ] && cmp -s "$target" /usr/share/omarchy/config/starship.toml; then
+    ln -srf "$DOTFILES_DIR/.config/starship.toml" "$target"
+    return
+  fi
+  _dotfiles_say 33 "⚠ dotfiles: kept your own $target; delete it and run 'dotfiles stow' to use the repo's"
+  return 1
 }
 
 # True when ~/.config/nvim is Omarchy's copy rather than linked to this repo.
