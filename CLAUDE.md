@@ -48,10 +48,11 @@ mise install
 
 ## Omarchy
 
-This repo started as a copy of Omarchy 3.4's config for machines without Omarchy. On Omarchy 4+ (`_dotfiles_on_omarchy`), `dotfiles stow` skips alacritty, ghostty, tmux, btop, starship and all of nvim except `lua/plugins/easy-dotnet.lua`, plus the instruction links Omarchy already made (see the README's Omarchy section). Things to know before changing that:
+This repo started as a copy of Omarchy 3.4's config for machines without Omarchy. On Omarchy 4+ (`_dotfiles_on_omarchy`), `dotfiles stow` skips alacritty, ghostty, tmux, btop and all of nvim except `lua/plugins/easy-dotnet.lua`, plus the instruction links Omarchy already made (see the README's Omarchy section). Things to know before changing that:
 
 - Stow leaves ignored paths alone when unlinking too, so a machine that linked them earlier keeps its links.
 - Never ignore a path that is already a stow link when it is the only thing left in its directory: stow then folds the whole directory into this repo. That is why the instruction links are skipped one by one, and only when they point at `~/.agents/AGENTS.md`.
+- `starship.toml` is stowed there too, on purpose. Omarchy puts a copy of its default in `~/.config`, so `_dotfiles_omarchy_starship` swaps an unedited copy for the link and leaves an edited one alone.
 - Omarchy's updates skip Neovim files reached through a symlink, so a stowed nvim config there misses its fixes.
 - `easy-dotnet.lua` sets up the mise dotnet `PATH` itself, so it also works on top of Omarchy's `init.lua`.
 

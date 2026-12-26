@@ -1,10 +1,22 @@
 add_newline = true
 command_timeout = 200
-format = "[$directory$git_branch$git_status]($style)$character"
+format = "[$username$hostname$directory$git_branch$git_status$cmd_duration$jobs$status]($style)$character"
 
 [character]
 error_symbol = "[✗](bold cyan)"
 success_symbol = "[❯](bold cyan)"
+
+# user@host, only over SSH
+[username]
+detect_env_vars = ["SSH_CONNECTION"]
+format = "[$user]($style)"
+style_user = "bold yellow"
+style_root = "bold red"
+
+[hostname]
+ssh_only = true
+format = "[@$hostname]($style) "
+style = "bold yellow"
 
 [directory]
 truncation_length = 2
@@ -30,3 +42,22 @@ stashed    = ""
 staged     = ""
 renamed    = ""
 deleted    = ""
+
+# How long the last command took, from 2 seconds up
+[cmd_duration]
+min_time = 2_000
+format = "[$duration]($style) "
+style = "yellow"
+
+# Number of background jobs
+[jobs]
+number_threshold = 1
+format = "[$symbol$number]($style) "
+symbol = "✦"
+style = "blue"
+
+# Exit code of a failed command, before the ✗
+[status]
+disabled = false
+format = "[$status]($style) "
+style = "bold red"
