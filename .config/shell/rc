@@ -11,4 +11,4 @@ else
   source ~/.config/shell/functions
 fi
 
-[ "${DOTFILES_AUTO_SYNC:-1}" != "0" ] && _dotfiles_autocheck
+[ "${DOTFILES_AUTO_SYNC:-}" != "0" ] && _dotfiles_autocheck
