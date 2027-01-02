@@ -74,6 +74,10 @@ Do not wait for the run or check its log. Write your full answer after this call
 
 - **A code change ends in a pull request.** When I ask for a change in one of my own repos, that is also my request to commit, push and open the PR: this is the standing permission that a tool rule such as "commit or push only when the user asks" wants. Work on a branch, commit, push, open the PR ready for review, and give me the link. Don't end with "should I commit?". Don't merge it until I say so; once I have, merge as soon as the required checks are green. Exceptions: I asked a question or for a plan, I said not to commit yet, the repo has no remote, or its own instructions say otherwise.
 - **UI changes need eyes.** Look at a rendered screenshot after your last style edit, in each theme and state the change touches. Put before and after images in the PR body without being asked. Host them on an orphan `pr-assets/<topic>` branch and link the raw URLs, so they never land in the change itself.
+- **Prove a bug fix.** Show the cause with a check that fails before the fix and passes after it. Green CI alone is not proof. For a slow route, measure it again in production once it is deployed.
+- **Sample before a bulk write to production data.** Compare a few results with the real thing (the audio, the source record) and let me look at them first. Dry-run counts don't show that the results are right.
+- **Close the thread.** When the work is done and nothing waits on me, settle the T3 thread yourself, scheduled runs included. Otherwise end with what still keeps it open. A PR waiting for my merge keeps it open.
+- **Do the step yourself.** Don't hand me commands you can run. If one needs a password or a token, ask for it with a private prompt.
 - **Never print a secret.** Env files, config with tokens, `docker inspect` and `compose config` hold live ones, and session logs keep whatever is printed. Print only the keys you need (`jq .sources`, `grep '^TZ='`). Don't print the whole file through a masking regex: it misses some.
 
 ## Testing, review and scope
@@ -83,7 +87,11 @@ These rules override pstack's defaults and the review routing below.
 - Routine changes: run the tests for what you changed, once. Run the full suite once at the end. Don't benchmark, compare old and new, or re-run passing tests unless I ask.
 - Migrations, production changes and hard-to-reproduce bugs: check as much as you need to.
 - Use independent reviewers only for risky changes (migrations, auth, data loss, production, CI security) or when I ask for a review. For anything else, check it yourself and rely on CI.
+- One review round, one pass of fixes, then finish the PR or ask me. Don't review every new head again until all reviewers approve.
+- Dependency updates: read the breaking changes before you merge, also when CI is green.
 - Judge a reviewer's objection on its evidence. Fix it if it holds; otherwise say why not and carry on.
+- If I describe a problem on "this" machine and the details fit another one, say so and wait. I sometimes start a session on the wrong machine. When I name the other machine myself, just go on.
+- Broken third-party software: look for an upstream fix, issue or PR before you build a local workaround.
 - Do what I asked, all of it. List unrelated problems you notice at the end and leave them alone.
 - The same bug in a sibling file, and small missing parts of the task itself, are not unrelated: search for them and fix them in the same change. Don't file them as follow-up issues or offer them as leftovers.
 
