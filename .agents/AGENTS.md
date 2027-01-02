@@ -22,7 +22,9 @@ Before non-trivial work in one of Jeffrey's own repos or on his infrastructure, 
 
 1. Find the wiki. `~/.agents/AGENTS.local.md` names the local working copy when there is one. Read from `origin/main` so a stale or dirty working copy doesn't matter: `git -C <copy> fetch -q origin`, then `git -C <copy> show origin/main:<path>`. With no local copy, use `gh api repos/Jeffreyyvdb/wiki-agent/contents/<path> -H "Accept: application/vnd.github.raw"`.
 2. Find the page. Project hubs are in `wiki/concepts/`, tools and services in `wiki/entities/`, both with kebab-case filenames. List the folder (`git -C <copy> ls-tree --name-only origin/main wiki/concepts/`) and pick the page named after the project. If none matches, `git -C <copy> grep -il <repo-name> origin/main -- wiki/`. Do not read `index.md` or `log.md` whole; they are large.
-3. Read the hub, and follow a link only when the task needs that detail.
+3. Read the hub, and follow a link only when the task needs that detail. A hub over about 6,000 words: list its headings first and read only the sections you need.
+
+In Claude Code and Codex, the `wiki-hint` session-start hook usually names the page for the current repo. Then go straight to step 3.
 
 Skip this for quick questions, for work in `wiki-agent` itself, and for headless `claude -p` runs started by a script or timer. If the wiki has no page for the project, carry on without one.
 
@@ -68,7 +70,7 @@ The wiki instructions the run follows live in the script. Its log, ending in a s
 
 ### Afterwards
 
-Do not wait for the run or check its log. Write your full answer after this call, not before it: anything written before a tool call can be folded away, so a last message with only the wiki line hides the answer. End that reply with one line saying a wiki update was started in the background. If the script itself failed (for example `claude` or `gh` is missing), say that in that line instead. If it printed that earlier runs failed, add their log paths to that line so Jeffrey can replay them. Never claim the wiki was updated.
+Do not wait for the run or check its log. Write your full answer after this call, not before it: anything written before a tool call can be folded away, so a last message with only the wiki line hides the answer. End that reply with one line saying a wiki update was started in the background. If the script itself failed (for example `claude` or `gh` is missing), say that in that line instead. If it printed that earlier runs failed, run the `--replay` command it gives for each one, and mention it in that line. If a run that was already replayed fails again, leave it and give its log path instead. Never claim the wiki was updated.
 
 ## Finish the job
 
@@ -104,6 +106,7 @@ pstack skills take per-role models from a sheet per CLI, each naming only that C
 - Claude Code: `~/.claude/pstack-models.md`, imported by the line below.
 - Codex: `~/.codex/pstack-models.md`. Codex has no import, so read it before a pstack skill that dispatches subagents.
 - Copilot CLI: `~/.copilot/pstack-models.md`, injected by the pstack plugin's hook. Build it with `setup-pstack` inside Copilot; it is machine-specific and not tracked.
+- Antigravity and Grok: no sheet. Every role runs on the session's own model.
 
 @~/.claude/pstack-models.md
 

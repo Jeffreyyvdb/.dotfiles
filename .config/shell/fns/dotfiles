@@ -14,7 +14,9 @@
 #   dotfiles apply     fast-forward apply remote + restow, on demand
 #   dotfiles diff      show uncommitted local changes
 #   dotfiles stow      stow (or restow) the repo into $HOME; use this, not plain
-#                      `stow .`, also for the first install
+#                      `stow .`, also for the first install. Also installs the
+#                      vendored pstack in the agent CLIs when its version changed
+#   dotfiles pstack    install pstack again in every agent CLI
 #
 # Override in ~/.zshrc.local / ~/.bashrc.local:
 #   DOTFILES_AUTO_SYNC       unset: fetch and show pending commits, apply nothing.
@@ -77,6 +79,7 @@ _dotfiles_stow() {
       >"$HOME/.config/mise/conf.d/dotfiles-dotnet.toml"
   }
   _dotfiles_claude_settings
+  _dotfiles_pstack
 }
 
 # Omarchy 4 and later, which keeps its defaults in a system package.
@@ -120,8 +123,10 @@ _dotfiles_omarchy_mise() {
 # cannot be a stow link: Claude Code rewrites it (/config, plugin enable and
 # disable, permissions) and it holds machine paths. So only the keys every
 # machine shares are tracked, and they win over the machine's own values (jq's
-# `*`: objects merge recursively, anything else is replaced). The file is left
-# alone when it is not valid JSON or neither jq nor python3 is installed.
+# `*`: objects merge recursively, anything else is replaced). Hooks are the
+# exception: other tools add theirs to the same lists, so shared hooks are added
+# to a list instead of replacing it. The file is left alone when it is not valid
+# JSON or neither jq nor python3 is installed.
 _dotfiles_claude_settings() {
   local shared="$DOTFILES_DIR/.claude/settings.shared.json"
   local target="$HOME/.claude/settings.json"
@@ -129,7 +134,11 @@ _dotfiles_claude_settings() {
   [ -f "$shared" ] || return 0
   [ -f "$target" ] && current="$(cat "$target")"
   if command -v jq >/dev/null 2>&1; then
-    merged="$(printf '%s' "$current" | jq -s '.[0] * .[1]' - "$shared")" || return 1
+    merged="$(printf '%s' "$current" | jq -s '
+      .[0] as $own | .[1] as $shared | $own * $shared
+      | if $shared.hooks then .hooks = reduce ($shared.hooks | to_entries[]) as $e
+          ($own.hooks // {}; .[$e.key] = (.[$e.key] // []) - $e.value + $e.value) else . end
+    ' - "$shared")" || return 1
   elif command -v python3 >/dev/null 2>&1; then
     merged="$(printf '%s' "$current" | python3 -c '
 import json, sys
@@ -137,7 +146,13 @@ def merge(a, b):
     for k, v in b.items():
         a[k] = merge(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
     return a
-print(json.dumps(merge(json.load(sys.stdin), json.load(open(sys.argv[1]))), indent=2, ensure_ascii=False))
+own, shared = json.load(sys.stdin), json.load(open(sys.argv[1]))
+hooks = own.get("hooks", {})
+for event, groups in shared.pop("hooks", {}).items():
+    hooks[event] = [g for g in hooks.get(event, []) if g not in groups] + groups
+if hooks:
+    own["hooks"] = hooks
+print(json.dumps(merge(own, shared), indent=2, ensure_ascii=False))
 ' "$shared")" || return 1
   else
     _dotfiles_say 33 "⚠ dotfiles: jq or python3 needed to merge $shared"
@@ -145,6 +160,55 @@ print(json.dumps(merge(json.load(sys.stdin), json.load(open(sys.argv[1]))), inde
   fi
   [ "$merged" = "$current" ] && return 0
   printf '%s\n' "$merged" >"$target.dotfiles-tmp" && mv "$target.dotfiles-tmp" "$target"
+}
+
+# Install the vendored pstack plugin in every agent CLI on this machine that keeps
+# its own record of plugins. opencode and Antigravity need nothing: their tracked
+# config points at vendor/. Every command is safe to repeat, and the stamp skips
+# them all until the vendored version or the set of CLIs changes. A CLI that fails
+# is left out of the stamp, so the next stow tries it again. `force` ignores it.
+_dotfiles_pstack() {
+  local src="$DOTFILES_DIR/vendor/pstack-claude"
+  local stamp="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/pstack"
+  local version cli key
+  [ -r "$src/VERSION" ] || return 0
+  version="$(cat "$src/VERSION")"
+  mkdir -p "$(dirname "$stamp")"
+  [ "${1:-}" = force ] && rm -f "$stamp"
+  for cli in claude codex copilot grok; do
+    command -v "$cli" >/dev/null 2>&1 || continue
+    key="$cli $version"
+    grep -qxF "$key" "$stamp" 2>/dev/null && continue
+    if "_dotfiles_pstack_$cli" "$src" </dev/null >/dev/null 2>&1; then
+      printf '%s\n' "$key" >>"$stamp"
+      _dotfiles_say 32 "✓ dotfiles: pstack $version installed in $cli"
+      [ "$cli" = codex ] && _dotfiles_say 33 "  open codex once and trust its new hooks with /hooks"
+    else
+      _dotfiles_say 33 "⚠ dotfiles: could not install pstack $version in $cli"
+    fi
+  done
+  return 0
+}
+
+_dotfiles_pstack_claude() {
+  claude plugin marketplace add "$1" && claude plugin install pstack@pstack-claude &&
+    claude plugin update pstack@pstack-claude
+}
+
+_dotfiles_pstack_codex() {
+  codex plugin marketplace add "$1" && codex plugin add pstack@pstack-claude
+}
+
+_dotfiles_pstack_copilot() {
+  copilot plugin marketplace list 2>/dev/null | grep -q pstack-claude ||
+    copilot plugin marketplace add "$1" || return 1
+  copilot plugin list 2>/dev/null | grep -q pstack || copilot plugin install pstack@pstack-claude
+}
+
+# Grok copies a local plugin and cannot update the copy, so replace it.
+_dotfiles_pstack_grok() {
+  grok plugin uninstall pstack --keep-data
+  grok plugin install "$1/plugins/pstack" --trust && grok plugin enable pstack
 }
 
 # The directories, relative to $HOME, that must not be stow-folded. The agent
@@ -313,8 +377,11 @@ dotfiles() {
     stow|s)
       _dotfiles_stow -v
       ;;
+    pstack)
+      _dotfiles_pstack force
+      ;;
     *)
-      echo "usage: dotfiles [status|apply|diff|stow]"
+      echo "usage: dotfiles [status|apply|diff|stow|pstack]"
       ;;
   esac
 }

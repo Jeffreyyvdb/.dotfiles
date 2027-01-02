@@ -11,8 +11,13 @@
 # subagent, transcript or completion notice ever lands in that session. Each run
 # leaves <id>.facts.md and <id>.log in ~/.local/state/wiki-ingest/; the log ends
 # with the run's short report (pages touched and commit, or why nothing changed).
-# A run that fails leaves <id>.failed; the next call reports it once, so the
-# caller can tell the user. Meant to work with macOS's bash 3.2 and without GNU
+# While a run is busy it keeps its pid in <id>.running. A run that fails leaves
+# <id>.failed, and one that was killed leaves a .running file whose process is
+# gone. The next call reports both once, with the command that replays them:
+#
+#   ~/.agents/bin/wiki-ingest --replay <id>
+#
+# Meant to work with macOS's bash 3.2 and without GNU
 # coreutils (untested there).
 #
 # Env: WIKI_INGEST_MODEL (default: claude's default model),
@@ -26,8 +31,10 @@ run() {
   local facts=$1 topic=$2
   # Globals: the EXIT trap runs after run() returns.
   dir=$(mktemp -d)
+  running=${facts%.facts.md}.running
   failed=${facts%.facts.md}.failed
-  trap 'rc=$?; rm -rf "$dir"; [ "$rc" = 0 ] || touch "$failed"' EXIT
+  echo $$ >"$running"
+  trap 'rc=$?; rm -rf "$dir"; [ "$rc" = 0 ] || touch "$failed"; rm -f "$running"' EXIT
 
   echo "wiki-ingest: $(stamp) topic: $topic"
   gh repo clone "$REPO" "$dir/wiki" -- -q
@@ -119,30 +126,63 @@ if [ "${1:-}" = --run ]; then
   exit
 fi
 
-topic=${1:?usage: wiki-ingest \"<short topic>\" < facts}
+[ -n "${1:-}" ] || { echo "usage: wiki-ingest \"<short topic>\" < facts | wiki-ingest --replay <id>" >&2; exit 1; }
 command -v claude >/dev/null || { echo "wiki-ingest: claude CLI not found" >&2; exit 1; }
 command -v gh >/dev/null || { echo "wiki-ingest: gh CLI not found" >&2; exit 1; }
 
 mkdir -p "$STATE"
 find "$STATE" -type f -mtime +30 -delete 2>/dev/null || true
-id=$(date +%Y%m%d-%H%M%S)-$$
-facts=$STATE/$id.facts.md
-log=$STATE/$id.log
-cat >"$facts"
-[ -s "$facts" ] || { echo "wiki-ingest: no facts on stdin" >&2; rm -f "$facts"; exit 1; }
 
-# Detach into its own session so it outlives the caller. macOS has no setsid
-# binary, but it ships perl.
-if command -v setsid >/dev/null; then
-  setsid nohup "$0" --run "$facts" "$topic" >"$log" 2>&1 </dev/null &
+if [ "$1" = --replay ]; then
+  id=${2:?usage: wiki-ingest --replay <id>}
+  facts=$STATE/$id.facts.md
+  log=$STATE/$id.log
+  [ -s "$facts" ] || { echo "wiki-ingest: no facts at $facts" >&2; exit 1; }
+  topic=$(sed -n 's/^wiki-ingest: [^ ]* topic: //p' "$log" 2>/dev/null | head -1)
+  topic=${topic:-replay of $id}
+  rm -f "$STATE/$id.failed"
 else
-  nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$0" --run "$facts" "$topic" >"$log" 2>&1 </dev/null &
+  topic=$1
+  id=$(date +%Y%m%d-%H%M%S)-$$
+  facts=$STATE/$id.facts.md
+  log=$STATE/$id.log
+  cat >"$facts"
+  [ -s "$facts" ] || { echo "wiki-ingest: no facts on stdin" >&2; rm -f "$facts"; exit 1; }
+fi
+
+# Detach so the run outlives the caller. A new session (setsid) is not enough under
+# systemd: T3 Code runs each agent in its own scope and kills everything in that
+# scope's cgroup when the session closes. So move the run to a scope of its own
+# where there is a user manager to ask. macOS has no setsid binary, but ships perl.
+scope=()
+if command -v systemd-run >/dev/null && systemd-run --user --scope -q true >/dev/null 2>&1; then
+  scope=(systemd-run --user --scope -q --)
+fi
+: >"$STATE/$id.running"
+if command -v setsid >/dev/null; then
+  setsid nohup ${scope[@]+"${scope[@]}"} "$0" --run "$facts" "$topic" >>"$log" 2>&1 </dev/null &
+else
+  nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$0" --run "$facts" "$topic" >>"$log" 2>&1 </dev/null &
 fi
 echo "wiki-ingest: started, log at $log"
 
-# Surface runs that failed earlier, so the caller can tell the user.
+# A .running file whose process is gone is a run that was killed before it could
+# say so. The file is empty until the run starts, so give an empty one two minutes.
+for f in "$STATE"/*.running; do
+  [ -e "$f" ] && [ "$f" != "$STATE/$id.running" ] || continue
+  pid=$(cat "$f")
+  if [ -n "$pid" ]; then
+    kill -0 "$pid" 2>/dev/null && continue
+  else
+    [ -n "$(find "$f" -mmin +2)" ] || continue
+  fi
+  mv "$f" "${f%.running}.failed"
+done
+
+# Surface runs that failed earlier, so the caller can replay them or tell the user.
 for f in "$STATE"/*.failed; do
-  [ -e "$f" ] || continue
-  echo "wiki-ingest: an earlier run failed, see ${f%.failed}.log (facts in ${f%.failed}.facts.md)"
+  [ -e "$f" ] && [ "$f" != "$STATE/$id.failed" ] || continue
+  old=${f##*/}; old=${old%.failed}
+  echo "wiki-ingest: an earlier run failed, see $STATE/$old.log; replay it with: ~/.agents/bin/wiki-ingest --replay $old"
   rm -f "$f"
 done
