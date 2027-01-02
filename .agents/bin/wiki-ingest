@@ -34,7 +34,7 @@ run() {
   running=${facts%.facts.md}.running
   failed=${facts%.facts.md}.failed
   echo $$ >"$running"
-  trap 'rc=$?; rm -rf "$dir"; [ "$rc" = 0 ] || touch "$failed"; rm -f "$running"' EXIT
+  trap 'rc=$?; cd /; rm -rf "$dir"; [ "$rc" = 0 ] || touch "$failed"; rm -f "$running"' EXIT
 
   echo "wiki-ingest: $(stamp) topic: $topic"
   gh repo clone "$REPO" "$dir/wiki" -- -q
