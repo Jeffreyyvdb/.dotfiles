@@ -341,6 +341,8 @@ To apply automatically on a machine where that risk is acceptable (whoever can p
 export DOTFILES_AUTO_SYNC=1
 ```
 
+`dotfiles stow` and `dotfiles apply` also install the vendored pstack plugin in the agent CLIs on the machine (Claude Code, Codex, Copilot CLI, Grok) when its version changed; `dotfiles pstack` does it on demand. Codex then asks you to trust its hooks once: run `codex` and `/hooks`.
+
 ## Agent Memory Guards (Linux)
 
 Several agent sessions (Claude Code, Codex, opencode under T3 Code) often run side by side, and each may start a type check, a production build or a browser. On a 15 GB machine a handful of those at once pushes the desktop's `app.slice` past systemd-oomd's pressure limit, and oomd then kills a *whole* agent session, often a bystander rather than the one using the memory: it picks the cgroup reclaiming fastest, not the biggest. Two pieces keep that from happening:

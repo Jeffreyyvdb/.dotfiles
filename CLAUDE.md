@@ -47,7 +47,7 @@ mise install
 - Files listed in `.stow-local-ignore` are **never** symlinked: `.git`, `.gitignore`, `README.md`, the root `CLAUDE.md` and `AGENTS.md`, `.claude/settings.local.json` (Claude Code's per-project permissions for sessions run inside this repo), `.claude/settings.shared.json` (see below), `.gitconfig`, `.bashrc.local`, `.zshrc.local`, `.agents/.skill-lock.json`, `.agents/AGENTS.local.md`, and two machine-specific theme files.
 - An ignore entry without a `/` matches that **basename at any depth**. `CLAUDE.md` and `AGENTS.md` are therefore anchored (`^/CLAUDE\.md`), so this repo's own instructions stay out of `~` while `.claude/CLAUDE.md` is still linked.
 - To stop tracking a file: add it to `.stow-local-ignore`, then run `stow -D . && dotfiles stow` to re-apply.
-- `~/.claude/settings.json` is not stowed: Claude Code rewrites it (`/config`, `claude plugin enable/disable`, permission prompts) and it holds machine paths. The keys every machine shares go in `.claude/settings.shared.json` instead, which `dotfiles stow` (and so the auto-sync) deep-merges into `~/.claude/settings.json` with jq, or python3 where jq is missing; the shared values win, every other key is kept. It sets `cleanupPeriodDays: 200`, because Claude Code otherwise deletes session transcripts after 30 days and history should last at least six months. It also sets `enabledPlugins."engineering@synced": false`: the engineering plugin is synced from the claude.ai account and bundles ten MCP servers (Slack, Linear, Notion, Datadog, …) that are never signed in to, so every session warned about each one. Uninstalling it on claude.ai would stop the sync itself.
+- `~/.claude/settings.json` is not stowed: Claude Code rewrites it (`/config`, `claude plugin enable/disable`, permission prompts) and it holds machine paths. The keys every machine shares go in `.claude/settings.shared.json` instead, which `dotfiles stow` (and so the auto-sync) deep-merges into `~/.claude/settings.json` with jq, or python3 where jq is missing; the shared values win (hooks are added to the machine's own), every other key is kept. It sets `cleanupPeriodDays: 200`, because Claude Code otherwise deletes session transcripts after 30 days and history should last at least six months. It also sets `enabledPlugins."engineering@synced": false`: the engineering plugin is synced from the claude.ai account and bundles ten MCP servers (Slack, Linear, Notion, Datadog, …) that are never signed in to, so every session warned about each one. Uninstalling it on claude.ai would stop the sync itself.
 
 ## Omarchy
 
@@ -184,10 +184,20 @@ The global file's end-of-session wiki update goes through `.agents/bin/wiki-inge
 `~/.agents/bin/wiki-ingest`), not an in-session subagent. The agent pipes its facts in; the script
 saves them, then starts a detached headless `claude -p` (`setsid`, or perl's `POSIX::setsid` on
 macOS) in a fresh temp clone of the wiki, with the parent session's `CLAUDE*`/`T3*` env vars
-stripped, and returns at once. A failed run leaves `<id>.failed`, which the next call reports. The reason is that a
+stripped, and returns at once. On Linux it also moves the run to its own systemd scope: T3 Code kills
+everything in an agent's scope when the session closes, `setsid` or not, and that silently lost about
+one run in five. The next call reports runs that failed or were killed, with the `--replay <id>`
+command that runs them again. The reason is that a
 background subagent's report re-entered the session after the final reply, cluttering it and
 breaking T3 Code's suggested next prompt. The wiki prompt lives in the script; logs go to
 `~/.local/state/wiki-ingest/` and are pruned after 30 days. Any CLI with a shell can call it.
+
+`.agents/bin/wiki-hint` is a `SessionStart` hook that names the wiki page for the current repo, because
+the instruction alone was often skipped. It is registered for Claude Code in
+`.claude/settings.shared.json` and for Codex in `.codex/hooks.json` (trust it once with `/hooks`). It
+prints only in repos with a remote under `Jeffreyyvdb/`, needs no network, and reads the page list from
+a local wiki checkout (`~/wiki-agent`, `~/repos/wiki-agent` or `$WIKI_AGENT_DIR`). Hooks in
+`settings.shared.json` are added to the machine's own hook lists, not swapped for them.
 
 `~/.copilot` and `~/.gemini/config` must be real directories, like `~/.codex`, or stow folds them
 into this repo and Copilot or Antigravity writes its session state here. `dotfiles stow` creates them.
@@ -205,17 +215,15 @@ plugin from `~/.dotfiles/vendor/pstack-claude` rather than reading a link in `~`
 tstack skills (`github.com/t3dotgg/tstack`) and the `opus-review` add-on on 2026-11-16; pstack's
 playbooks cover their babysit, ship, takeover and review work.
 
-Claude Code and Codex copy the plugin into their own cache, so each machine installs it once and
-re-runs the update after a pull that changes `vendor/`:
+`dotfiles stow` and `dotfiles apply` install it in every CLI present that keeps its own record of
+plugins (Claude Code, Codex, Copilot CLI, Grok), once per vendored version; the stamp is
+`~/.local/state/dotfiles/pstack`. `dotfiles pstack` runs it again by hand. Claude Code and Copilot read
+the vendored copy live. Codex and Grok keep a copy, so they need the reinstall after an update. Codex
+also runs no new or changed hook until you trust it once with `/hooks`. In `_dotfiles_pstack`, each CLI
+has its own small function; add one there for a new CLI.
 
-```bash
-claude plugin marketplace add ~/.dotfiles/vendor/pstack-claude
-claude plugin install pstack@pstack-claude        # later: claude plugin update pstack@pstack-claude
-codex plugin marketplace add ~/.dotfiles/vendor/pstack-claude
-codex plugin add pstack@pstack-claude             # then trust its hook once with /hooks in codex
-copilot plugin marketplace add ~/.dotfiles/vendor/pstack-claude   # local path untested
-copilot plugin install pstack@pstack-claude
-```
+Grok gets the skills but no routing hook: it has a routing skill whose description hints at
+`poteto-mode`.
 
 opencode reads the plugin straight from the repo through `plugins` in `.config/opencode/opencode.json`.
 That path is written `{env:HOME}/...` because opencode does not expand `~` in `plugins` (it does in
@@ -234,7 +242,8 @@ above. Every plugin ships a session-start hook that routes multi-file, design an
 work into `poteto-mode`; `setup-pstack` (`/pstack:setup-pstack` in Claude Code) turns it off with
 `session hook: off` and sets the model per role.
 
-Those choices live in one model sheet per CLI, each naming only that CLI's own models.
+Those choices live in one model sheet per CLI, each naming only that CLI's own models. Antigravity and
+Grok have none: Antigravity's subagents take a tier, not a model, and Grok offers one model.
 `.claude/pstack-models.md` (Claude models) and `.codex/pstack-models.md` (Codex models, whitelisted in
 `.gitignore`) are tracked and stowed into `~/.claude` and `~/.codex`, so every machine shares them. The
 Copilot sheet stays untracked in `~/.copilot`: Copilot's `setup-pstack` builds it from the models that

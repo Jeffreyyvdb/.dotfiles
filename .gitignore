@@ -23,6 +23,7 @@ __pycache__/
 .codex/*
 !.codex/AGENTS.md
 !.codex/pstack-models.md
+!.codex/hooks.json
 !.codex/skills/
 .codex/skills/*
 !.codex/skills/nvim

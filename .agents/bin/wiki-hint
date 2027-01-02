@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# wiki-hint: SessionStart hook. In one of Jeffrey's own repos, name the page of the
+# personal wiki (Jeffreyyvdb/wiki-agent) that covers it, so a session does not have
+# to remember to look. Its stdout becomes session context; it prints nothing when
+# there is nothing to say, and never fails the session or touches the network.
+#
+# The page is wiki/{concepts,entities}/<repo-name>.md, or else the page that mentions
+# the repo's GitHub path most. Only repos with a remote under Jeffreyyvdb/ count, so
+# work repos never get a pointer to the personal wiki.
+#
+# The wiki copy is $WIKI_AGENT_DIR, or the first of the usual places that exists.
+# Without one it prints the gh command that lists the pages.
+set -uo pipefail
+cat >/dev/null 2>&1 </dev/stdin || true   # the hook's JSON input, unused
+
+OWNER=Jeffreyyvdb
+dir=${CLAUDE_PROJECT_DIR:-$PWD}
+
+slug=$(git -C "$dir" remote -v 2>/dev/null |
+  sed -nE "s#.*github\.com[:/]$OWNER/([^ ]+) \(fetch\)#\1#Ip" | head -1)
+slug=${slug%.git}
+[ -n "$slug" ] || exit 0
+name=$(printf '%s' "${slug#.}" | tr '[:upper:]' '[:lower:]')
+[ "$name" != wiki-agent ] || exit 0
+
+wiki=
+for d in "${WIKI_AGENT_DIR:-}" "$HOME/wiki-agent" "$HOME/repos/wiki-agent"; do
+  [ -n "$d" ] && git -C "$d" rev-parse -q --verify origin/main >/dev/null 2>&1 && wiki=$d && break
+done
+if [ -z "$wiki" ]; then
+  echo "Jeffrey's wiki may have a page on this repo ($OWNER/$slug). Before non-trivial work, look for it: gh api repos/$OWNER/wiki-agent/contents/wiki/concepts -q '.[].name'"
+  exit 0
+fi
+
+page=
+for p in "wiki/concepts/$name.md" "wiki/entities/$name.md"; do
+  git -C "$wiki" cat-file -e "origin/main:$p" 2>/dev/null && page=$p && break
+done
+if [ -z "$page" ]; then
+  # Lines look like origin/main:wiki/concepts/x.md:12. The path must end after the
+  # repo name, so "pods" does not count "pods-extra".
+  re=$(printf '%s' "$OWNER/$slug" | sed 's/[.]/\\./g')
+  page=$(git -C "$wiki" grep -ciE "$re([^A-Za-z0-9_-]|\$)" origin/main -- wiki/concepts wiki/entities 2>/dev/null |
+    sort -t: -k3,3nr | head -1 | cut -d: -f2)
+fi
+[ -n "$page" ] || exit 0
+
+words=$(git -C "$wiki" show "origin/main:$page" 2>/dev/null | wc -w | tr -d ' ')
+show="git -C $wiki show origin/main:$page"
+echo "Jeffrey's wiki covers this repo in $page ($words words). Before non-trivial work here, run: git -C $wiki fetch -q origin; $show"
+if [ "$words" -gt 6000 ]; then
+  echo "That page is long: list its sections first ($show | grep -n '^#') and read only the ones the task needs."
+fi
+exit 0
